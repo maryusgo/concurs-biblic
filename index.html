@@ -53,8 +53,15 @@ button.link{background:transparent;color:var(--mute);padding:6px 8px;font-weight
 .fm .ico{flex:0 0 auto;display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:color-mix(in srgb,var(--fc2) 18%,transparent);font-size:22px}
 .fm.on{border-color:var(--fc2);background:color-mix(in srgb,var(--fc2) 10%,var(--card))}
 .f-a{--fc2:var(--fa)}.f-b{--fc2:var(--fb)}.f-c{--fc2:var(--fc)}.f-m{--fc2:var(--fm)}
-.set{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
+.set{display:grid;grid-template-columns:1fr;gap:12px;align-items:end}
 label{display:block;font-size:13px;color:var(--mute);margin-bottom:3px}
+.stp{display:flex;gap:6px;align-items:stretch}
+.stp input{flex:1;min-width:0;width:100%;height:46px;font:inherit;font-weight:700;text-align:center;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:0 6px;-moz-appearance:textfield}
+.stp input::-webkit-outer-spin-button,.stp input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.stp button{height:46px;min-width:46px;padding:0 12px;font:inherit;font-size:20px;font-weight:800;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.stp button.all{font-size:15px;font-weight:700}
+.stp button.all.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.cnth{display:block;margin-top:6px;color:var(--mute);font-size:13px}
 select{width:100%;height:46px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 34px 9px 10px;-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%237a6f8f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
 .sw{display:flex;align-items:center;gap:10px;height:46px;font-weight:600;color:var(--ink);font-size:15px;cursor:pointer}
 .sw input{width:22px;height:22px;accent-color:var(--blue)}
@@ -130,7 +137,7 @@ details.bk summary{cursor:pointer;color:var(--mute);font-weight:600;font-size:14
 
   <h2 class="t3"><span class="ic">⚙️</span>Setări</h2>
   <div class="card set">
-    <div><label for="cnt">🔢 Număr de întrebări</label><select id="cnt"><option value="10">10</option><option value="20">20</option><option value="30">30</option><option value="50">50</option><option value="all">Toate</option></select></div>
+    <div><label for="cnt">🔢 Număr de întrebări</label><div class="stp"><button type="button" id="cm" aria-label="Mai puține întrebări">−</button><input id="cnt" type="number" inputmode="numeric" pattern="[0-9]*" min="1" step="1"><button type="button" id="cp" aria-label="Mai multe întrebări">+</button><button type="button" id="call" class="all">Toate</button></div><small id="cntHint" class="cnth"></small></div>
     <label class="sw" for="shf"><input type="checkbox" id="shf"> 🔀 Amestecă întrebările</label>
   </div>
 
@@ -194,8 +201,9 @@ function renderHome(){
     const ok=avail.includes(c);
     return `<button class="chip${ST.sel.includes(c)?' on':''}${ok?'':' off'}" data-ch="${c}" ${ok?'':'aria-disabled="true" title="În curând"'}>${c}</button>`}).join('');
   $('forms').innerHTML=Object.keys(FORMS).map(k=>`<button class="fm f-${k}${ST.form===k?' on':''}" data-form="${k}"><span class="ico">${FORMS[k].i}</span><span><b>${FORMS[k].t}</b><span class="d">${FORMS[k].d}</span></span></button>`).join('');
-  $('cnt').value=ST.count;$('shf').checked=!!ST.shuffle;
   const n=poolSize();
+  $('cnt').value=ST.count==='all'?n:Math.min(+ST.count||20,n||1);$('cnt').max=n;$('call').classList.toggle('on',ST.count==='all'||+ST.count>=n);$('cntHint').textContent=n?`din ${n} întrebări disponibile`:'';
+  $('shf').checked=!!ST.shuffle;
   $('chHint').textContent=ST.sel.length?`${ST.sel.length} ${ST.sel.length===1?'capitol selectat':'capitole selectate'} · ${n} întrebări disponibile`:'Alege cel puțin un capitol.';
   $('go').disabled=!ST.sel.length||!n;
   renderStats();
@@ -211,7 +219,13 @@ document.addEventListener('click',e=>{
   else if(t.dataset.ch){const c=+t.dataset.ch;if(!avail.includes(c))return;ST.sel=ST.sel.includes(c)?ST.sel.filter(x=>x!==c):[...ST.sel,c];save();renderHome()}
   else if(t.dataset.form){ST.form=t.dataset.form;save();renderHome()}
 });
-$('cnt').onchange=e=>{ST.count=e.target.value;save()};
+function curCnt(){const n=poolSize();return ST.count==='all'?n:Math.min(Math.max(1,+ST.count||20),n||1)}
+function setCnt(v){const n=poolSize();v=Math.round(+v);if(!(v>=1))v=1;ST.count=v>=n?'all':String(v);save();renderHome()}
+$('cm').onclick=()=>setCnt(curCnt()-1);
+$('cp').onclick=()=>setCnt(curCnt()+1);
+$('call').onclick=()=>{ST.count='all';save();renderHome()};
+$('cnt').oninput=e=>{const v=parseInt(e.target.value,10);if(v>=1){const n=poolSize();ST.count=v>=n?'all':String(v);save();$('call').classList.toggle('on',ST.count==='all')}};
+$('cnt').onchange=e=>setCnt(e.target.value);
 $('shf').onchange=e=>{ST.shuffle=e.target.checked;save()};
 $('reset').onclick=()=>{if(confirm('Ștergi toate rezultatele salvate?')){ST.stats={};save();renderStats()}};
 
@@ -222,7 +236,7 @@ function build(){
   let pool=[];
   ST.sel.slice().sort((x,y)=>x-y).forEach(ch=>fs.forEach(f=>(DATA[ch][f]||[]).forEach((q,i)=>pool.push(Object.assign({ch,f,i},q)))));
   if(ST.shuffle)shuf(pool);
-  const n=ST.count==='all'?pool.length:Math.min(+ST.count,pool.length);
+  const n=ST.count==='all'?pool.length:Math.min(Math.max(1,+ST.count||20),pool.length);
   return pool.slice(0,n);
 }
 function start(list,isRetry){
